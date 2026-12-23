@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glassblown Flower | Flowers For You 🌸</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div class="loading-overlay">
+        <div class="loading-flower"></div>
+        <p class="loading-text">Blowing glass...</p>
+    </div>
+
+    <div class="flower-page">
+        <nav class="page-nav">
+            <a href="../index.html" class="back-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                Back to Garden
+            </a>
+        </nav>
+        <div id="canvas-container" class="flower-canvas"></div>
+        <div class="flower-info">
+            <h1>Glassblown Flower</h1>
+            <p>Transparent petals with bubbles and prismatic light refraction</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        (function () {
+            const container = document.getElementById('canvas-container');
+            const { scene, camera, renderer, clock, controls } = FlowerUtils.initScene(container, {
+                background: 0x05070e,
+                environmentTheme: 'crystal_ice',
+                controls: {
+                    target: new THREE.Vector3(0, 0.45, 0),
+                    minDistance: 2.2,
+                    maxDistance: 6.5,
+                    autoRotate: true,
+                    autoRotateSpeed: 0.4
+                }
+            });
+
+            camera.position.set(0, 1.4, 3.6);
+            camera.lookAt(0, 0.45, 0);
+
+            // Studio lighting for glass caustics
+            const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambient);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+            keyLight.position.set(3.5, 5, 3.5);
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x70c0ff, 1.2);
+            fillLight.position.set(-3.5, 3, -2);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.PointLight(0xffb8e0, 2.0, 10);
+            rimLight.position.set(0, 2.5, -2.5);
+            scene.add(rimLight);
+
+            // Atmosphere & pedestal
+            const atmosphere = FlowerUtils.createAtmosphere(scene, {
+                count: 80,
+                color: 0xc8ebff,
+                spread: 4.5,
+                size: 0.025
+            });
+
+            const pedestal = FlowerUtils.createPedestal(scene, {
+                radius: 1.7,
+                color: 0x080c14,
+                roughness: 0.15,
+                metalness: 0.75,
+                y: -0.8
+            });
+
+            // Flower group
+            const flowerGroup = new THREE.Group();
+            scene.add(flowerGroup);
+
+            // Glass palette (Murano luxury hues)
+            const glassHues = [
+                0xe0f4ff,
+                0x7ed6df,
+                0xe056fd,
+                0x686de0,
+                0xf9ca24
+            ];
+
+            function createGlassMaterial(tint = 0xe0f4ff) {
+                return new THREE.MeshPhysicalMaterial({
+                    color: tint,
+                    metalness: 0.02,
+                    roughness: 0.04,
+                    transmission: 0.95,
+                    ior: 1.54,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.04,
+                    side: THREE.DoubleSide
+                });
+            }
+
+            const petals = [];
+
+            // Outer layer: Large Venetian glass petals
+            const outerCount = 7;
+            for (let i = 0; i < outerCount; i++) {
+                const geom = FlowerUtils.createCurvedPetalGeometry(0.5, 1.1, {
+                    curl: 0.35,
+                    cup: 0.22,
+                    flare: 0.2,
+                    ruffle: 0.03,
+                    uSegments: 24,
+                    vSegments: 32
+                });
+                const tint = glassHues[i % glassHues.length];
+                const petal = new THREE.Mesh(geom, createGlassMaterial(tint));
+
+                const angle = (i / outerCount) * Math.PI * 2;
+                petal.rotation.z = angle;
+                petal.rotation.x = -Math.PI / 2 + 0.45;
+                petal.position.y = 0.46;
+                petal.userData = { phase: i * 0.4, baseRotX: petal.rotation.x };
+
+                // Trapped optical micro-bubbles
+                const bubbleCount = 4;
+                for (let b = 0; b < bubbleCount; b++) {
+                    const bubble = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.015 + Math.random() * 0.015, 12, 12),
+                        new THREE.MeshPhysicalMaterial({
+                            color: 0xffffff,
+                            transmission: 0.98,
+                            roughness: 0.01
+                        })
+                    );
+                    bubble.position.set(
+                        (Math.random() - 0.5) * 0.2,
+                        0.25 + Math.random() * 0.55,
+                        0.02
+                    );
+                    petal.add(bubble);
+                }
+
+                flowerGroup.add(petal);
+                petals.push(petal);
+            }
+
+            // Inner layer: Curved cup petals
+            const innerCount = 6;
+            for (let i = 0; i < innerCount; i++) {
+                const geom = FlowerUtils.createCurvedPetalGeometry(0.38, 0.78, {
+                    curl: 0.4,
+                    cup: 0.3,
+                    flare: 0.1,
+                    ruffle: 0.02,
+                    uSegments: 20,
+                    vSegments: 28
+                });
+                const tint = glassHues[(i + 2) % glassHues.length];
+                const petal = new THREE.Mesh(geom, createGlassMaterial(tint));
+
+                const angle = (i / innerCount) * Math.PI * 2 + 0.35;
+                petal.rotation.z = angle;
+                petal.rotation.x = -Math.PI / 2 + 0.22;
+                petal.position.y = 0.49;
+                petal.userData = { phase: i * 0.5 + 2, baseRotX: petal.rotation.x };
+
+                flowerGroup.add(petal);
+                petals.push(petal);
+            }
+
+            // Glass Core: Multi-faceted amber & crystal orb with internal glowing filament
+            const centerGeom = new THREE.DodecahedronGeometry(0.13, 1);
+            const centerMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffe066,
+                transmission: 0.9,
+                roughness: 0.08,
+                ior: 1.6,
+                clearcoat: 1.0
+            });
+            const center = new THREE.Mesh(centerGeom, centerMat);
+            center.position.y = 0.52;
+            flowerGroup.add(center);
+
+            // Internal warm core light
+            const innerLight = new THREE.PointLight(0xffe88a, 1.5, 2.5);
+            innerLight.position.y = 0.52;
+            flowerGroup.add(innerLight);
+
+            // Twisting blown glass stem
+            const stemPoints = [
+                new THREE.Vector3(0, 0.46, 0),
+                new THREE.Vector3(0.02, 0.25, 0.015),
+                new THREE.Vector3(-0.02, -0.05, -0.01),
+                new THREE.Vector3(0.01, -0.45, 0.005),
+                new THREE.Vector3(0, -0.78, 0)
+            ];
+            const stemCurve = new THREE.CatmullRomCurve3(stemPoints);
+            const stemGeom = new THREE.TubeGeometry(stemCurve, 32, 0.032, 16, false);
+            const stemMat = createGlassMaterial(0x55efc4);
+            const stem = new THREE.Mesh(stemGeom, stemMat);
+            flowerGroup.add(stem);
+
+            // Blown glass spiral leaves
+            [-0.05, -0.38].forEach((y, i) => {
+                const leafGeom = FlowerUtils.createCurvedPetalGeometry(0.24, 0.6, {
+                    curl: 0.35,
+                    cup: 0.15,
+                    flare: 0.2
+                });
+                const leafMat = createGlassMaterial(0x2ed573);
+                const leaf = new THREE.Mesh(leafGeom, leafMat);
+                leaf.position.set(i % 2 === 0 ? 0.02 : -0.02, y, 0);
+                leaf.rotation.set(0.3, i % 2 === 0 ? 1.2 : -1.2, i % 2 === 0 ? 0.5 : -0.5);
+                flowerGroup.add(leaf);
+            });
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const delta = clock.getDelta();
+                const elapsed = clock.getElapsedTime();
+
+                // Gentle organic glass oscillation
+                petals.forEach(petal => {
+                    const breathe = Math.sin(elapsed * 0.8 + petal.userData.phase) * 0.02;
+                    petal.rotation.x = petal.userData.baseRotX + breathe;
+                });
+
+                // Glass prism light rotation
+                keyLight.position.x = Math.sin(elapsed * 0.4) * 4;
+                keyLight.position.z = Math.cos(elapsed * 0.4) * 4;
+
+                // Subtle inner glow pulse
+                innerLight.intensity = 1.3 + Math.sin(elapsed * 2.5) * 0.3;
+
+                atmosphere.update(elapsed, delta);
+                if (controls) controls.update(delta);
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+            FlowerUtils.hideLoading();
+        })();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creative Code Reels — All-in-One 3D Flower Showcase</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #050507;
+        color: #f4f4f5;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+        touch-action: manipulation;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100dvh;
+        border: none;
+        background: #050507;
+      }
+
+      #hud {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 16px;
+        background: rgba(12, 12, 16, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+        max-width: calc(100vw - 16px);
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+
+      #hud::-webkit-scrollbar {
+        display: none;
+      }
+
+      #hud.hidden {
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, -18px);
+      }
+
+      .scene-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: #a1a1aa;
+        font-size: 12.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .scene-btn:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .scene-btn.active {
+        color: #ffffff;
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(168, 85, 247, 0.28));
+        border-color: rgba(244, 114, 182, 0.45);
+        box-shadow: 0 0 18px rgba(236, 72, 153, 0.2);
+      }
+
+      .divider {
+        width: 1px;
+        height: 20px;
+        background: rgba(255, 255, 255, 0.12);
+        margin: 0 2px;
+        flex-shrink: 0;
+      }
+
+      .action-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 7px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        color: #e4e4e7;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .action-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+      }
+
+      #restore-btn {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        z-index: 60;
+        display: none;
+        padding: 7px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        background: rgba(12, 12, 16, 0.72);
+        color: #f4f4f5;
+        font-size: 12px;
+        font-weight: 500;
+        backdrop-filter: blur(12px);
+        cursor: pointer;
+      }
+
+      #restore-btn.visible {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      #hint {
+        position: fixed;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 40;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(12, 12, 16, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: rgba(244, 244, 245, 0.65);
+        font-size: 11px;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+      }
+
+      #hint.hidden {
+        opacity: 0;
+      }
+
+      @media (max-width: 768px) {
+        #hud {
+          top: auto;
+          bottom: max(12px, env(safe-area-inset-bottom));
+          padding: 5px 6px;
+          border-radius: 14px;
+        }
+        #hud.hidden {
+          transform: translate(-50%, 18px);
+        }
+        .scene-btn,
+        .action-btn {
+          padding: 8px 10px;
+          font-size: 12px;
+          min-height: 36px;
+        }
+        #hint {
+          display: none;
+        }
+        #restore-btn {
+          top: auto;
+          bottom: max(12px, env(safe-area-inset-bottom));
+          right: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="stage" allow="fullscreen; autoplay" allowfullscreen></iframe>
+
+    <div id="hud">
+      <button class="scene-btn active" data-index="0">✨ From Aditya</button>
+      <button class="scene-btn" data-index="1">🌸 Code Sakura</button>
+      <button class="scene-btn" data-index="2">🌹 Love Words Flower</button>
+      <button class="scene-btn" data-index="3">💐 Rose Bouquet</button>
+      <button class="scene-btn" data-index="4">🌿 Her Garden</button>
+      <button class="scene-btn" data-index="5">❤️ Love Heart</button>
+      <button class="scene-btn" data-index="6">🌺 50 Flowers</button>
+
+      <div class="divider"></div>
+
+      <button class="action-btn" id="auto-btn" title="Toggle Auto-Tour">⏸ Auto: ON</button>
+      <button class="action-btn" id="reload-btn" title="Restart animation (R)">↻ Restart</button>
+      <button class="action-btn" id="fs-btn" title="Toggle Fullscreen (F)">⛶ Fullscreen</button>
+      <button class="action-btn" id="hide-btn" title="Hide controls (H)">👁 Hide UI</button>
+    </div>
+
+    <button id="restore-btn" title="Show controls (H)">☰ Show Controls (H)</button>
+
+    <div id="hint">
+      Keys: <b>1–7</b> Switch · <b>← / →</b> Prev/Next · <b>F</b> Fullscreen · <b>R</b> Restart · <b>H</b> Hide UI
+    </div>
+
+    <script>
+      const SCENES = [
+        { name: "A Flower From Aditya", src: "./aditya-flower/index.html" },
+        { name: "Code Sakura", src: "./code-sakura/code-sakura.html" },
+        { name: "Love Words Flower", src: "./love-words-flower/love-flower-standalone.html" },
+        { name: "Rose Bouquet", src: "./particle-rose-bouquet/rose-bouquet-standalone.html" },
+        { name: "Her Garden", src: "./her-garden/dist-single/index.html" },
+        { name: "Love Heart", src: "./love-heart-td/index.html" },
+        { name: "50 Flowers Collection", src: "./flowers-50/index.html" }
+      ];
+
+      const stage = document.getElementById("stage");
+      const hud = document.getElementById("hud");
+      const hint = document.getElementById("hint");
+      const restoreBtn = document.getElementById("restore-btn");
+      const fsBtn = document.getElementById("fs-btn");
+      const hideBtn = document.getElementById("hide-btn");
+      const reloadBtn = document.getElementById("reload-btn");
+      const autoBtn = document.getElementById("auto-btn");
+      const buttons = Array.from(document.querySelectorAll(".scene-btn"));
+
+      let currentIndex = 0;
+      let uiHidden = false;
+      let autoTour = true;
+      let tourTimers = [];
+
+      function clearTourTimers() {
+        tourTimers.forEach((id) => clearTimeout(id));
+        tourTimers = [];
+      }
+
+      function setUiHidden(hidden) {
+        uiHidden = hidden;
+        hud.classList.toggle("hidden", uiHidden);
+        hint.classList.toggle("hidden", uiHidden);
+        restoreBtn.classList.toggle("visible", uiHidden);
+      }
+
+      function scheduleAutoTourCycle() {
+        clearTourTimers();
+        if (!autoTour) return;
+
+        // Show UI briefly at start of scene, then hide for 6.5s cinematic showcase
+        setUiHidden(false);
+        const hideTimer = setTimeout(() => {
+          if (!autoTour) return;
+          setUiHidden(true);
+
+          // After 6.5s of pure full-screen animation, bring UI back for 2.2s
+          const showTimer = setTimeout(() => {
+            if (!autoTour) return;
+            setUiHidden(false);
+
+            // Switch to next flower and repeat
+            const nextTimer = setTimeout(() => {
+              if (!autoTour) return;
+              loadScene(currentIndex + 1);
+            }, 2200);
+            tourTimers.push(nextTimer);
+          }, 6500);
+          tourTimers.push(showTimer);
+        }, 700);
+
+        tourTimers.push(hideTimer);
+      }
+
+      function loadScene(index) {
+        currentIndex = ((index % SCENES.length) + SCENES.length) % SCENES.length;
+        const scene = SCENES[currentIndex];
+        stage.src = scene.src + "?t=" + Date.now();
+        buttons.forEach((btn, i) => btn.classList.toggle("active", i === currentIndex));
+        document.title = `${scene.name} — 3D Flower Showcase`;
+        scheduleAutoTourCycle();
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function toggleUi() {
+        setUiHidden(!uiHidden);
+      }
+
+      function toggleAutoTour() {
+        autoTour = !autoTour;
+        autoBtn.textContent = autoTour ? "⏸ Auto: ON" : "▶ Auto: OFF";
+        if (autoTour) {
+          scheduleAutoTourCycle();
+        } else {
+          clearTourTimers();
+          setUiHidden(false);
+        }
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          loadScene(Number(btn.dataset.index));
+        });
+      });
+
+      autoBtn.addEventListener("click", toggleAutoTour);
+      reloadBtn.addEventListener("click", () => loadScene(currentIndex));
+      fsBtn.addEventListener("click", toggleFullscreen);
+      hideBtn.addEventListener("click", toggleUi);
+      restoreBtn.addEventListener("click", () => {
+        if (autoTour) {
+          clearTourTimers();
+          autoTour = false;
+          autoBtn.textContent = "▶ Auto: OFF";
+        }
+        setUiHidden(false);
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        fsBtn.textContent = document.fullscreenElement ? "✕ Exit Fullscreen" : "⛶ Fullscreen";
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key >= "1" && e.key <= "7") {
+          loadScene(Number(e.key) - 1);
+        } else if (e.key === "ArrowRight") {
+          loadScene(currentIndex + 1);
+        } else if (e.key === "ArrowLeft") {
+          loadScene(currentIndex - 1);
+        } else if (e.key.toLowerCase() === "f") {
+          toggleFullscreen();
+        } else if (e.key.toLowerCase() === "h") {
+          toggleUi();
+        } else if (e.key.toLowerCase() === "r") {
+          loadScene(currentIndex);
+        }
+      });
+
+      loadScene(0);
+    </script>
+  </body>
+</html>

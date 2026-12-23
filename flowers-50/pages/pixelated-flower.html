@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixelated Flower | Flowers For You 🌸</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div class="loading-overlay">
+        <div class="loading-flower"></div>
+        <p class="loading-text">Rasterizing voxel matrix...</p>
+    </div>
+
+    <div class="flower-page">
+        <nav class="page-nav">
+            <a href="../index.html" class="back-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                Back to Garden
+            </a>
+        </nav>
+        <div id="canvas-container" class="flower-canvas"></div>
+        <div class="flower-info">
+            <h1>Pixelated Flower</h1>
+            <p>A digitized botanical sculpture built from translucent acrylic voxel units with raster scanline pulses and crystal refractions</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        (function () {
+            const container = document.getElementById('canvas-container');
+            const { scene, camera, renderer, clock } = FlowerUtils.initScene(container, {
+                background: 0x080912,
+                antialias: true
+            });
+
+            FlowerUtils.createStudioEnvironment(renderer, 'dark_luxury');
+            const controls = FlowerUtils.setupOrbitControls(camera, renderer.domElement, {
+                autoRotateSpeed: 0.45,
+                minDistance: 2.2,
+                maxDistance: 8.5
+            });
+
+            camera.position.set(0, 1.2, 3.2);
+            camera.lookAt(0, 0.35, 0);
+
+            // Lighting
+            const ambient = new THREE.AmbientLight(0x131a2e, 0.7);
+            scene.add(ambient);
+
+            const sunLight = new THREE.DirectionalLight(0xfff0f8, 2.2);
+            sunLight.position.set(5, 8, 4);
+            scene.add(sunLight);
+
+            const magentaRim = new THREE.DirectionalLight(0xec4899, 1.8);
+            magentaRim.position.set(-4, -2, -3);
+            scene.add(magentaRim);
+
+            // Voxel Grid Pedestal
+            const pedestal = FlowerUtils.createPedestal(scene, {
+                radius: 1.8,
+                height: 0.16,
+                y: -1.3,
+                baseColor: 0x0e111a,
+                rimColor: 0xec4899,
+                marble: false
+            });
+
+            // Voxel bits atmosphere
+            const atmosphere = FlowerUtils.createAtmosphere(scene, {
+                count: 110,
+                color: 0xf472b6,
+                size: 0.035,
+                spread: 6.5,
+                driftSpeed: 0.2
+            });
+
+            // Flower Group
+            const flowerGroup = new THREE.Group();
+            scene.add(flowerGroup);
+
+            // Materials
+            const voxelPetalMat = new THREE.MeshPhysicalMaterial({
+                color: 0xf43f5e,
+                roughness: 0.12,
+                metalness: 0.1,
+                transmission: 0.4,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.08,
+                side: THREE.DoubleSide
+            });
+
+            const voxelGoldMat = new THREE.MeshPhysicalMaterial({
+                color: 0xfbbf24,
+                roughness: 0.15,
+                metalness: 0.2,
+                transmission: 0.3,
+                clearcoat: 1.0
+            });
+
+            const voxelStemMat = new THREE.MeshStandardMaterial({
+                color: 0x15803d,
+                roughness: 0.35,
+                metalness: 0.1
+            });
+
+            // Voxel Stem (Segmented Stack of Boxes)
+            const stemVoxels = [];
+            for (let i = 0; i < 11; i++) {
+                const boxGeom = new THREE.BoxGeometry(0.065, 0.12, 0.065);
+                const box = new THREE.Mesh(boxGeom, voxelStemMat);
+                const xOff = Math.sin(i * 0.4) * 0.02;
+                box.position.set(xOff, -1.2 + i * 0.14, 0);
+                flowerGroup.add(box);
+                stemVoxels.push(box);
+            }
+
+            // Voxel Leaves
+            [-0.4, -0.8].forEach((ly, lIdx) => {
+                const leafGroup = new THREE.Group();
+                leafGroup.position.set(lIdx === 0 ? 0.04 : -0.04, ly, 0);
+                for (let v = 0; v < 4; v++) {
+                    const lBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.12), voxelStemMat);
+                    lBox.position.set((v * 0.08) * (lIdx === 0 ? 1 : -1), v * 0.04, 0);
+                    leafGroup.add(lBox);
+                }
+                flowerGroup.add(leafGroup);
+            });
+
+            // Multi-Tier Flared 3D Voxel Petals
+            const voxelTiers = [
+                { count: 8, rows: 6, rotX: 1.05, y: 0.36, scale: 1.15 },
+                { count: 7, rows: 5, rotX: 0.78, y: 0.40, scale: 0.95 },
+                { count: 5, rows: 4, rotX: 0.50, y: 0.44, scale: 0.75 }
+            ];
+            const voxelPetals = [];
+
+            voxelTiers.forEach((tier, tIdx) => {
+                for (let p = 0; p < tier.count; p++) {
+                    const pAngle = (p / tier.count) * Math.PI * 2 + (tIdx * 0.4);
+                    const pivot = new THREE.Group();
+                    pivot.position.y = tier.y;
+                    pivot.rotation.y = pAngle;
+
+                    const blocks = [];
+                    for (let row = 0; row < tier.rows; row++) {
+                        const cols = row < 3 ? row + 2 : tier.rows + 1 - row;
+                        for (let c = 0; c < cols; c++) {
+                            const bGeom = new THREE.BoxGeometry(0.08 * tier.scale, 0.08 * tier.scale, 0.08 * tier.scale);
+                            const bMesh = new THREE.Mesh(bGeom, voxelPetalMat);
+                            const x = (c - (cols - 1) * 0.5) * 0.09 * tier.scale;
+                            const y = row * 0.13 * tier.scale;
+                            const z = Math.sin(row * 0.4) * 0.09 * tier.scale;
+                            bMesh.position.set(x, y, z);
+                            pivot.add(bMesh);
+                            blocks.push({ mesh: bMesh, baseY: y, row });
+                        }
+                    }
+                    pivot.rotation.x = tier.rotX;
+                    flowerGroup.add(pivot);
+                    voxelPetals.push({ pivot, blocks, baseRotX: tier.rotX, phase: p * 0.5 + tIdx });
+                }
+            });
+
+            // Voxel Center Cluster
+            const centerGroup = new THREE.Group();
+            centerGroup.position.y = 0.44;
+            for (let cx = -1; cx <= 1; cx++) {
+                for (let cz = -1; cz <= 1; cz++) {
+                    const cBox = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.07), voxelGoldMat);
+                    cBox.position.set(cx * 0.075, Math.abs(cx * cz) * -0.02, cz * 0.075);
+                    centerGroup.add(cBox);
+                }
+            }
+            flowerGroup.add(centerGroup);
+
+            // Core
+            const core = FlowerUtils.createGlowingCore({
+                radius: 0.13,
+                color: 0xf43f5e,
+                glowColor: 0xec4899,
+                emissiveIntensity: 2.0
+            });
+            core.position.y = 0.52;
+            flowerGroup.add(core);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const elapsed = clock.getElapsedTime();
+
+                // Dynamic scanline pulse traveling up the voxel flower
+                voxelPetals.forEach(vp => {
+                    vp.blocks.forEach(b => {
+                        const pulse = Math.sin(elapsed * 3.0 - b.row * 0.6 + vp.phase) * 0.015;
+                        b.mesh.position.y = b.baseY + pulse;
+                    });
+                    vp.pivot.rotation.x = vp.baseRotX + Math.sin(elapsed * 1.5 + vp.phase) * 0.03;
+                });
+
+                centerGroup.rotation.y = elapsed * 0.4;
+                flowerGroup.position.y = Math.sin(elapsed * 0.8) * 0.02;
+                flowerGroup.rotation.y = elapsed * 0.1;
+
+                core.update(elapsed);
+                atmosphere.update();
+                controls.update();
+
+                renderer.render(scene, camera);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            animate();
+            FlowerUtils.hideLoading();
+        })();
+    </script>
+</body>
+
+</html>

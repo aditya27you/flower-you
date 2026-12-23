@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time-Lapse Bloom | Flowers For You 🌸</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+    <div class="loading-overlay">
+        <div class="loading-flower"></div>
+        <p class="loading-text">Preparing sunrise...</p>
+    </div>
+
+    <div class="flower-page">
+        <nav class="page-nav">
+            <a href="../index.html" class="back-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                Back to Garden
+            </a>
+        </nav>
+
+        <div id="canvas-container" class="flower-canvas"></div>
+
+        <div class="flower-info">
+            <h1>Time-Lapse Bloom</h1>
+            <p>Watch a closed bud slowly bloom into full flower as dawn transitions to daylight</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="../js/utils.js"></script>
+    <script>
+        (function () {
+            const container = document.getElementById('canvas-container');
+            const { scene, camera, renderer, clock } = FlowerUtils.initScene(container, {
+                background: 0x080814,
+                cameraPos: [0, 1.4, 3.8],
+                controls: {
+                    target: new THREE.Vector3(0, 0.45, 0),
+                    minDistance: 2.0,
+                    maxDistance: 7.0,
+                    autoRotate: true,
+                    autoRotateSpeed: 0.35
+                }
+            });
+
+            // Studio Environment & Lighting
+            FlowerUtils.createStudioEnvironment(renderer, 'warm_sunset');
+
+            const ambientLight = new THREE.AmbientLight(0x181224, 0.8);
+            scene.add(ambientLight);
+
+            // Rising Sun Key Light
+            const sunLight = new THREE.DirectionalLight(0xffeedd, 0.8);
+            sunLight.position.set(-4, 1.5, 3);
+            scene.add(sunLight);
+
+            const dawnRimLight = new THREE.DirectionalLight(0xff7766, 1.2);
+            dawnRimLight.position.set(4, 2, -3);
+            scene.add(dawnRimLight);
+
+            // Luxury Dark Basalt Pedestal
+            const pedestal = FlowerUtils.createPedestal({
+                radius: 1.85,
+                height: 0.16,
+                y: -0.78,
+                color: 0x0d0b14,
+                metalness: 0.95,
+                roughness: 0.12,
+                rimColor: 0xffa07a
+            });
+            scene.add(pedestal);
+
+            // Morning Dew Atmosphere
+            const atmosphere = FlowerUtils.createAtmosphere(scene, {
+                count: 120,
+                color: 0xffd5b8,
+                size: 0.024,
+                spread: 5.0,
+                ySpread: 3.5
+            });
+
+            // Flower Group
+            const flower = new THREE.Group();
+            flower.position.y = 0.35;
+            scene.add(flower);
+
+            // Petal Materials (Velvety Peony Coral-Rose)
+            const outerMat = new THREE.MeshPhysicalMaterial({
+                color: 0xeb4d7a,
+                emissive: 0x4a0e1c,
+                emissiveIntensity: 0.4,
+                roughness: 0.28,
+                metalness: 0.1,
+                clearcoat: 0.9,
+                clearcoatRoughness: 0.15,
+                side: THREE.DoubleSide
+            });
+
+            const midMat = new THREE.MeshPhysicalMaterial({
+                color: 0xf26d95,
+                emissive: 0x5a1224,
+                emissiveIntensity: 0.35,
+                roughness: 0.25,
+                metalness: 0.1,
+                clearcoat: 0.9,
+                side: THREE.DoubleSide
+            });
+
+            const innerMat = new THREE.MeshPhysicalMaterial({
+                color: 0xff99b8,
+                emissive: 0x6a182c,
+                emissiveIntensity: 0.3,
+                roughness: 0.2,
+                metalness: 0.05,
+                clearcoat: 1.0,
+                side: THREE.DoubleSide
+            });
+
+            // Green Sepals
+            const sepalMat = new THREE.MeshPhysicalMaterial({
+                color: 0x2e6b2c,
+                emissive: 0x0e240c,
+                emissiveIntensity: 0.3,
+                roughness: 0.4,
+                metalness: 0.2,
+                clearcoat: 0.6,
+                side: THREE.DoubleSide
+            });
+
+            const sepals = [];
+            const sepalGeom = FlowerUtils.createCurvedPetalGeometry({
+                length: 0.65,
+                width: 0.22,
+                curl: 0.45,
+                wave: 0.15,
+                segmentsL: 16,
+                segmentsW: 12
+            });
+
+            for (let s = 0; s < 5; s++) {
+                const angle = (s / 5) * Math.PI * 2;
+                const mesh = new THREE.Mesh(sepalGeom, sepalMat);
+                mesh.position.y = -0.02;
+                mesh.rotation.y = angle;
+                mesh.userData = {
+                    angle,
+                    closedRotX: 0.15,
+                    openRotX: 1.15
+                };
+                mesh.rotation.x = mesh.userData.closedRotX;
+                flower.add(mesh);
+                sepals.push(mesh);
+            }
+
+            // 3 Tiers of Blooming Petals
+            const tiers = [
+                { count: 12, length: 1.15, width: 0.4,  curl: 0.8, wave: 0.25, closedAngle: 0.1,  openAngle: 0.82, y: 0.0, mat: outerMat, delay: 0.2 },
+                { count: 9,  length: 0.92, width: 0.34, curl: 0.6, wave: 0.2,  closedAngle: 0.06, openAngle: 0.58, y: 0.06, mat: midMat, delay: 0.35 },
+                { count: 7,  length: 0.68, width: 0.28, curl: 0.4, wave: 0.15, closedAngle: 0.02, openAngle: 0.36, y: 0.12, mat: innerMat, delay: 0.5 }
+            ];
+
+            const allPetals = [];
+
+            tiers.forEach((tier, tIdx) => {
+                const geom = FlowerUtils.createCurvedPetalGeometry({
+                    length: tier.length,
+                    width: tier.width,
+                    curl: tier.curl,
+                    wave: tier.wave,
+                    segmentsL: 24,
+                    segmentsW: 16
+                });
+
+                for (let i = 0; i < tier.count; i++) {
+                    const angle = (i / tier.count) * Math.PI * 2 + (tIdx * 0.38);
+                    const mesh = new THREE.Mesh(geom, tier.mat);
+                    mesh.position.y = tier.y;
+                    mesh.rotation.y = angle;
+                    mesh.userData = {
+                        closedRotX: tier.closedAngle,
+                        openRotX: tier.openAngle,
+                        angle,
+                        tier: tIdx,
+                        delay: tier.delay + (i / tier.count) * 0.12,
+                        freq: 1.8 + tIdx * 0.5
+                    };
+                    mesh.rotation.x = tier.closedAngle;
+                    mesh.scale.setScalar(0.35); // Start as tight bud
+                    flower.add(mesh);
+                    allPetals.push(mesh);
+                }
+            });
+
+            // Golden Center & Stamen Cluster (grows as flower blooms)
+            const core = FlowerUtils.createGlowingCore(flower, {
+                radius: 0.22,
+                color: 0xffaa22,
+                innerColor: 0xffffff,
+                y: 0.18
+            });
+            core.group.scale.setScalar(0.01);
+
+            const stamens = FlowerUtils.createStamenCluster(flower, {
+                count: 36,
+                radius: 0.14,
+                height: 0.34,
+                spread: 0.38,
+                stemColor: 0xbb6622,
+                antherColor: 0xffdd44,
+                y: 0.15
+            });
+            stamens.scale.setScalar(0.01);
+
+            // Optical Dewdrops on outer petals
+            for (let d = 0; d < 8; d++) {
+                const drop = FlowerUtils.createDewdrop({ radius: 0.024 + Math.random() * 0.016 });
+                const dAngle = (d / 8) * Math.PI * 2 + 0.2;
+                drop.position.set(Math.cos(dAngle) * 0.45, 0.18, Math.sin(dAngle) * 0.45);
+                flower.add(drop);
+            }
+
+            // Stem
+            const stemCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0.05, 0),
+                new THREE.Vector3(0.03, -0.28, 0.02),
+                new THREE.Vector3(-0.02, -0.55, -0.01),
+                new THREE.Vector3(0, -0.78, 0)
+            ]);
+            const stemGeom = new THREE.TubeGeometry(stemCurve, 32, 0.032, 12, false);
+            const stemMat = new THREE.MeshPhysicalMaterial({
+                color: 0x1a3816,
+                emissive: 0x0a1c08,
+                emissiveIntensity: 0.4,
+                metalness: 0.4,
+                roughness: 0.35,
+                clearcoat: 0.7
+            });
+            const stemMesh = new THREE.Mesh(stemGeom, stemMat);
+            flower.add(stemMesh);
+
+            // 8-second looping timelapse cycle
+            const cycleDuration = 8.0;
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const elapsed = clock.getElapsedTime();
+                const cycleT = (elapsed % cycleDuration) / cycleDuration;
+
+                // Smooth back-and-forth bloom or progressive unfurling
+                // 0 to 0.65: blooming, 0.65 to 0.85: full bloom breath, 0.85 to 1.0: gentle wrap-up
+                let bloom = 0;
+                if (cycleT < 0.65) {
+                    bloom = cycleT / 0.65;
+                } else if (cycleT < 0.85) {
+                    bloom = 1.0;
+                } else {
+                    bloom = 1.0 - ((cycleT - 0.85) / 0.15);
+                }
+                const easedBloom = FlowerUtils.easing.easeInOutCubic(bloom);
+
+                // Sunrise Lighting Transition
+                sunLight.intensity = 0.8 + easedBloom * 1.8;
+                sunLight.position.y = 1.5 + easedBloom * 4.5;
+                ambientLight.intensity = 0.8 + easedBloom * 0.8;
+
+                // Sepals Unfurl first
+                const sepalProgress = Math.min(1.0, easedBloom * 2.2);
+                for (let s = 0; s < sepals.length; s++) {
+                    const sep = sepals[s];
+                    sep.rotation.x = sep.userData.closedRotX + (sep.userData.openRotX - sep.userData.closedRotX) * sepalProgress;
+                }
+
+                // Petals Unfurl by layer
+                for (let i = 0; i < allPetals.length; i++) {
+                    const p = allPetals[i];
+                    const petalProgress = THREE.MathUtils.clamp((easedBloom - p.userData.delay) / (1.0 - p.userData.delay), 0, 1);
+                    const petalEased = FlowerUtils.easing.easeOutBack(petalProgress);
+
+                    p.rotation.x = p.userData.closedRotX + (p.userData.openRotX - p.userData.closedRotX) * petalEased;
+                    p.scale.setScalar(0.35 + 0.65 * petalEased);
+
+                    // Add subtle breathing sway when near full bloom
+                    if (easedBloom > 0.6) {
+                        p.rotation.x += Math.sin(elapsed * p.userData.freq + p.userData.angle) * 0.025;
+                    }
+                }
+
+                // Core & stamens emerge
+                const centerScale = Math.max(0.01, (easedBloom - 0.35) / 0.65);
+                core.group.scale.setScalar(centerScale);
+                stamens.scale.setScalar(centerScale);
+
+                // Floating breath
+                flower.position.y = 0.35 + Math.sin(elapsed * 1.4) * 0.03;
+
+                core.pulse(elapsed, 1.8);
+                atmosphere.update();
+                renderer.render(scene, camera);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            animate();
+            FlowerUtils.hideLoading();
+        })();
+    </script>
+</body>
+
+</html>
